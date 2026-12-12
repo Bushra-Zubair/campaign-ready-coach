@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
+import { GuidanceContext } from "./GuidanceContext";
 
 type SpeakHandlers = { onstart?: () => void; onend?: () => void };
 
@@ -9,8 +10,14 @@ export function speak(text: string, h: SpeakHandlers = {}) {
   if (!synth) return false;
   synth.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.rate = 1.02;
-  u.pitch = 1.15;
+  // Prefer natural feminine English voices rather than the device's default.
+  const voices = synth.getVoices().filter((voice) => /^en(?:-|$)/i.test(voice.lang));
+  const preferred = ["Microsoft Jenny", "Microsoft Aria", "Google UK English Female", "Samantha", "Karen", "Moira", "Tessa", "Victoria"];
+  const voice = preferred.map((name) => voices.find((v) => v.name.includes(name))).find(Boolean);
+  if (voice) u.voice = voice;
+  u.lang = voice?.lang ?? "en-US";
+  u.rate = 1.04;
+  u.pitch = 1.02;
   u.onstart = () => h.onstart?.();
   u.onend = () => h.onend?.();
   u.onerror = () => h.onend?.();
@@ -36,19 +43,19 @@ export function Avatar({ size = 96, talking = false }: { size?: number; talking?
 }
 
 /** Avatar with a speech bubble and an optional read-aloud button. */
-export function CoachSays({ text, size = 80 }: { text: string; size?: number }) {
+export function CoachSays({ text, size = 80, stage = "Let's do this together", hint = "Take your time. Read the instructions, try it out, and we'll improve it together." }: { text: string; size?: number; stage?: string; hint?: string }) {
+  const guide = useContext(GuidanceContext);
   const [talking, setTalking] = useState(false);
   useEffect(() => {
-    setTalking(true);
-    const t = setTimeout(() => setTalking(false), Math.min(4000, text.length * 40));
-    return () => { clearTimeout(t); window.speechSynthesis?.cancel(); };
-  }, [text]);
+    if (guide) guide({ text, stage, hint });
+    return () => { if (!guide) window.speechSynthesis?.cancel(); };
+  }, [guide, text, stage, hint]);
   const toggle = () => {
     const synth = window.speechSynthesis;
     if (synth?.speaking) { synth.cancel(); setTalking(false); return; }
-    setTalking(true);
-    speak(text, { onend: () => setTalking(false) });
+    speak(text, { onstart: () => setTalking(true), onend: () => setTalking(false) });
   };
+  if (guide) return null;
   return (
     <div className="flex items-end gap-3">
       <Avatar size={size} talking={talking} />

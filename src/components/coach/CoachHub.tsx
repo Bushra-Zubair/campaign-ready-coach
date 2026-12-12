@@ -43,7 +43,7 @@ export function CoachHub({ progress, onProgress, onFinish }: { progress: Progres
   const weeks = [1, 2, 3];
   return (
     <div className="space-y-6">
-      <CoachSays text={allDone ? "You did it — every skill is green! You're ready for your final interview." : competent === 0 ? "Here's your personal development plan. Six skills, three weeks, all at your own pace. Start whenever you like — I'll be right here!" : `Nice progress — ${competent} of ${modules.length} skills done! Next up: ${next?.competency ?? ""}.`} />
+      <CoachSays stage="Your personal plan" hint="Choose a skill, learn the ideas with me, then put them into practice. Your quiz and task results tell us what to work on next." text={allDone ? "You did it — every skill is green! You're ready for your final interview." : competent === 0 ? "Here's your personal development plan. Six skills, three weeks, all at your own pace. Start whenever you like — I'll be right here!" : `Nice progress — ${competent} of ${modules.length} skills done! Next up: ${next?.competency ?? ""}.`} />
 
       <Card>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
@@ -54,6 +54,7 @@ export function CoachHub({ progress, onProgress, onFinish }: { progress: Progres
           <p className="text-right text-sm"><span className="text-3xl font-bold text-primary">{competent}</span>/{modules.length} competent</p>
         </div>
         <Bar value={(competent / modules.length) * 100} className="mt-4 h-3" aria-label="Overall progress" />
+        {next && <Button className="mt-4 rounded-full" onClick={() => setOpenId(next.id)}>Continue with Maya</Button>}
         <p className="mt-3 text-sm text-muted-foreground">Each skill goes <strong>Not started → Training → Competent</strong>. You become competent by passing the quiz and every hands-on task.</p>
       </Card>
 
@@ -111,12 +112,12 @@ function ModulePlayer({ m, mp, onChange, onBack }: { m: Module; mp: ModuleProgre
   );
   const [coach, setCoach] = useState<string | null>(null);
   const stages = [
-    { label: "Learn", done: mp.lessons, active: phase.kind === "lesson", go: () => setPhase({ kind: "lesson", i: 0 }) },
-    { label: "Quiz", done: mp.quiz, active: phase.kind === "quiz", go: () => mp.lessons && setPhase({ kind: "quiz" }) },
-    ...m.tasks.map((t, i) => ({ label: `Task ${i + 1}`, done: !!mp.tasks[t.id]?.passed, active: phase.kind === "task" && phase.i === i, go: () => mp.quiz && setPhase({ kind: "task", i }) })),
+    { label: "Learn", done: mp.lessons, active: phase.kind === "lesson", go: () => { setCoach(null); setPhase({ kind: "lesson", i: 0 }); } },
+    { label: "Quiz", done: mp.quiz, active: phase.kind === "quiz", go: () => { if (mp.lessons) { setCoach(null); setPhase({ kind: "quiz" }); } } },
+    ...m.tasks.map((t, i) => ({ label: `Task ${i + 1}`, done: !!mp.tasks[t.id]?.passed, active: phase.kind === "task" && phase.i === i, go: () => { if (mp.quiz) { setCoach(null); setPhase({ kind: "task", i }); } } })),
   ];
   const defaultSay =
-    phase.kind === "lesson" ? (phase.i === 0 ? m.coachIntro : "Got it? Here's the next idea.")
+    phase.kind === "lesson" ? (phase.i === 0 ? m.coachIntro : `Let's look at ${m.lessons[phase.i]?.title.toLowerCase() ?? "the next idea"}. ${m.lessons[phase.i]?.tip ?? "Read the example, then we'll practise it together."}`)
     : phase.kind === "quiz" ? "Quick check! No pressure — pick an answer and I'll explain."
     : phase.kind === "task" ? `Hands-on time! ${m.tasks[phase.i]?.scenario ?? ""}`
     : `Amazing — you're now competent in ${m.competency}! 🎉`;
@@ -138,7 +139,7 @@ function ModulePlayer({ m, mp, onChange, onBack }: { m: Module; mp: ModuleProgre
         ))}
       </ol>
 
-      <CoachSays text={coach ?? defaultSay} />
+      <CoachSays stage={phase.kind === "lesson" ? `Learn with me · ${phase.i + 1}/${m.lessons.length}` : phase.kind === "quiz" ? "Let's check your understanding" : phase.kind === "task" ? `Let's practise · ${phase.i + 1}/${m.tasks.length}` : "Celebrate your progress"} hint={phase.kind === "lesson" ? m.lessons[phase.i]?.tip ?? "Read the example and think about how you would use it in this job." : phase.kind === "task" ? (m.tasks[phase.i]?.kind === "number" ? "Use the numbers in the task, check the units, and show me your result." : "Keep the scenario facts beside you. Focus on the audience and what you want them to do next.") : "Try an answer. I'll help you understand it, and you can always try again."} text={coach ?? defaultSay} />
 
       {phase.kind === "lesson" && (() => {
         const l = m.lessons[phase.i];
@@ -151,7 +152,7 @@ function ModulePlayer({ m, mp, onChange, onBack }: { m: Module; mp: ModuleProgre
             <p className="mt-3 text-lg leading-relaxed">{l.body}</p>
             {l.tip && <p className="mt-4 flex gap-2 rounded-2xl bg-accent px-4 py-3 text-sm text-accent-foreground"><Lightbulb className="size-4 shrink-0" aria-hidden /> {l.tip}</p>}
             <div className="mt-6 flex gap-3">
-              {phase.i > 0 && <Button variant="outline" onClick={() => setPhase({ kind: "lesson", i: phase.i - 1 })}>Back</Button>}
+              {phase.i > 0 && <Button variant="outline" onClick={() => { setCoach(null); setPhase({ kind: "lesson", i: phase.i - 1 }); }}>Back</Button>}
               <Button onClick={() => { setCoach(null); if (last) { onChange({ ...mp, lessons: true }); setPhase({ kind: "quiz" }); } else setPhase({ kind: "lesson", i: phase.i + 1 }); }}>
                 {last ? "Take the quiz" : "Next"}
               </Button>
@@ -160,7 +161,7 @@ function ModulePlayer({ m, mp, onChange, onBack }: { m: Module; mp: ModuleProgre
         );
       })()}
 
-      {phase.kind === "quiz" && <QuizView m={m} onPass={() => { onChange({ ...mp, quiz: true }); setCoach(null); setPhase({ kind: "task", i: 0 }); }} />}
+      {phase.kind === "quiz" && <QuizView m={m} onGuide={setCoach} onPass={() => { onChange({ ...mp, quiz: true }); setCoach(null); setPhase({ kind: "task", i: 0 }); }} />}
 
       {phase.kind === "task" && (() => {
         const t = m.tasks[phase.i];
@@ -175,6 +176,7 @@ function ModulePlayer({ m, mp, onChange, onBack }: { m: Module; mp: ModuleProgre
             total={m.tasks.length}
             attempts={tp.attempts}
             passedBefore={tp.passed}
+            onGuide={setCoach}
             onGraded={(g) => {
               onChange({ ...mp, tasks: { ...mp.tasks, [t.id]: { attempts: tp.attempts + 1, passed: tp.passed || g.passed, best: Math.max(tp.best, g.score) } } });
               setCoach(g.coach ? (g.passed ? g.coach : `${g.coach} One thing to fix: ${g.fix ?? ""}`) : g.passed ? "Yes!! That's exactly it. You're getting really good at this." : `Good try! Here's one thing to fix: ${g.fix ?? ""}`);
@@ -201,7 +203,7 @@ function ModulePlayer({ m, mp, onChange, onBack }: { m: Module; mp: ModuleProgre
   );
 }
 
-function QuizView({ m, onPass }: { m: Module; onPass: () => void }) {
+function QuizView({ m, onPass, onGuide }: { m: Module; onPass: () => void; onGuide: (text: string) => void }) {
   const [answers, setAnswers] = useState<(number | null)[]>(m.quiz.map(() => null));
   const allRight = m.quiz.every((q, i) => answers[i] === q.answer);
   return (
@@ -216,7 +218,7 @@ function QuizView({ m, onPass }: { m: Module; onPass: () => void }) {
               <div className="grid gap-2">
                 {item.options.map((o, oi) => (
                   <label key={o} className={`flex cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-2.5 text-sm ${a === oi ? (oi === item.answer ? "border-primary bg-primary/10" : "border-destructive bg-destructive/5") : "border-border"}`}>
-                    <input type="radio" name={`${m.id}-q${qi}`} className="accent-[var(--primary)]" checked={a === oi} onChange={() => setAnswers((x) => x.map((v, i) => (i === qi ? oi : v)))} />
+                    <input type="radio" name={`${m.id}-q${qi}`} className="accent-[var(--primary)]" checked={a === oi} onChange={() => { setAnswers((x) => x.map((v, i) => (i === qi ? oi : v))); onGuide(oi === item.answer ? `Yes, that's it! ${item.why}` : `Not quite, and that's okay! Let's think about this: ${item.q} Read the choices again and give it another go.`); }} />
                     {o}
                   </label>
                 ))}
@@ -233,8 +235,8 @@ function QuizView({ m, onPass }: { m: Module; onPass: () => void }) {
 
 type ShownGrade = Grade & { coach?: string; byAi?: boolean };
 
-function TaskView({ moduleId, task, index, total, attempts, passedBefore, onGraded, onNext }: {
-  moduleId: string; task: Task; index: number; total: number; attempts: number; passedBefore: boolean; onGraded: (g: ShownGrade) => void; onNext: () => void;
+function TaskView({ moduleId, task, index, total, attempts, passedBefore, onGraded, onNext, onGuide }: {
+  moduleId: string; task: Task; index: number; total: number; attempts: number; passedBefore: boolean; onGraded: (g: ShownGrade) => void; onNext: () => void; onGuide: (text: string) => void;
 }) {
   const grader = useServerFn(gradeWithAi);
   const ai = useMutation({ mutationFn: grader });
@@ -245,6 +247,7 @@ function TaskView({ moduleId, task, index, total, attempts, passedBefore, onGrad
   const [grade, setGrade] = useState<ShownGrade | null>(null);
 
   const check = async () => {
+    onGuide("I'm looking over your work now. We'll celebrate what's working and find one useful next step together!");
     let g: ShownGrade;
     if (task.kind === "write") {
       try { g = await ai.mutateAsync({ data: { moduleId, taskId: task.id, answer: text } }); }
@@ -271,7 +274,7 @@ function TaskView({ moduleId, task, index, total, attempts, passedBefore, onGrad
       )}
       <p className="mt-4 font-medium" id={`${task.id}-prompt`}>{task.prompt}</p>
 
-      <div className="mt-3">
+      <div className="mt-3" onFocus={() => { if (!grade) onGuide(`You've got this! ${task.prompt} Take your time, then tap Check my work when you're ready.`); }}>
         {task.kind === "write" && (
           <>
             <Textarea aria-labelledby={`${task.id}-prompt`} rows={task.id === "ad-headline" ? 2 : 6} value={text} onChange={(e) => setText(e.target.value)} placeholder={task.placeholder ?? "Type here…"} />
@@ -332,7 +335,7 @@ function TaskView({ moduleId, task, index, total, attempts, passedBefore, onGrad
               </ul>
             </details>
           )}
-          {!grade.passed && <Button variant="ghost" className="mt-3" onClick={() => setGrade(null)}><RotateCcw className="size-4" aria-hidden /> Try again</Button>}
+          {!grade.passed && <Button variant="ghost" className="mt-3" onClick={() => { setGrade(null); onGuide(`Let's improve just one thing: ${grade.fix ?? "revisit the task instructions"}. Your work is still here, so make that change and we'll check it again.`); }}><RotateCcw className="size-4" aria-hidden /> Try again</Button>}
         </div>
       )}
     </Card>

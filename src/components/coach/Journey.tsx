@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Avatar, CoachSays } from "./Avatar";
+import { CoachSays } from "./Avatar";
 import { Greeting } from "./Greeting";
+import { MayaCompanion } from "./MayaGuide";
 import { extractCompetencies, guessTitle, type Competency } from "@/lib/competencies";
 import { Upload, FileText } from "lucide-react";
 import { CoachHub } from "./CoachHub";
@@ -45,7 +46,7 @@ export function Journey() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-6 py-10">
+      <main className="mx-auto max-w-6xl px-6 py-10">
         <nav aria-label="Progress" className="mb-10">
           <ol className="grid grid-cols-5 gap-2">
             {steps.map((label, i) => {
@@ -69,11 +70,13 @@ export function Journey() {
           </ol>
         </nav>
 
+        <MayaCompanion>
         {s.step === 0 && <UploadStep jd={s.jd} onJd={(jd) => update({ jd })} onNext={() => update({ step: 1 })} />}
         {s.step === 1 && <PluginStep title="Pre-screening interview" desc="A short conversation to understand the applicant's starting point. This step will be powered by our partner's interview tool." onNext={() => update({ step: 2 })} />}
         {s.step === 2 && <CoachHub progress={s.progress} onProgress={(progress) => update({ progress })} onFinish={() => update({ step: 3 })} />}
         {s.step === 3 && <PluginStep title="Post-screening interview" desc="A final conversation to confirm the applicant is ready for the role. Powered by our partner's interview tool." onNext={() => update({ step: 4 })} />}
         {s.step === 4 && <CertificateStep s={s} />}
+        </MayaCompanion>
       </main>
     </div>
   );
@@ -86,6 +89,7 @@ function Card({ children }: { children: React.ReactNode }) {
 function PluginStep({ title, desc, onNext }: { title: string; desc: string; onNext: () => void }) {
   return (
     <Card>
+      <CoachSays stage={title} text={title.startsWith("Pre") ? "Before we practise, let's find your starting point. This interview isn't connected yet, so use the demo button and I'll take you into training!" : "Look how far you've come! This final interview will help you show what you've learned. For now, use the demo button to see your certificate."} hint="The interview is a partner-tool placeholder. The demo button only moves you to the next screen; it doesn't assess an interview." />
       <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1 text-xs text-secondary-foreground"><Plug className="size-3.5" aria-hidden /> Connected module · placeholder</div>
       <h1 className="text-2xl font-semibold">{title}</h1>
       <p className="mt-2 max-w-xl text-muted-foreground">{desc}</p>
@@ -104,7 +108,7 @@ function CertificateStep({ s }: { s: State }) {
   return (
     <Card>
       <div className="mx-auto max-w-lg py-6 text-center">
-        <div className="flex justify-center"><Avatar size={88} talking /></div>
+        <CoachSays stage="Your achievements" text={`Here's your journey so far! You've practised ${attempts} times. The skill list shows what you've mastered and what we can keep working on together.`} hint="A skill becomes competent when you've passed its quiz and every hands-on task. Demo skips don't complete those skills." />
         <Award className="mx-auto mt-2 size-10 text-primary" aria-hidden />
         <p className="mt-4 text-sm uppercase tracking-widest text-muted-foreground">Certificate of completion</p>
         <h1 className="mt-2 text-3xl font-bold">Digital Marketing Assistant</h1>
@@ -168,7 +172,7 @@ function UploadStep({ jd, onJd, onNext }: { jd: string; onJd: (jd: string) => vo
 
   if (!jd) return (
     <div className="space-y-6">
-      <CoachSays text="First things first! Share the job you're applying for and I'll figure out exactly what skills to practise." />
+      <CoachSays stage="Let's meet your job" text="First things first! Share the job you're applying for and I'll figure out exactly what skills to practise." hint="Upload a text file, paste the description, or use the sample Digital Marketing Assistant job to explore the demo." />
       <Card>
         <h1 className="text-2xl font-bold">Upload the job description</h1>
         <label htmlFor="jd-file" className="mt-5 flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-primary/50 bg-primary/5 px-6 py-10 text-center hover:bg-primary/10">
@@ -192,7 +196,7 @@ function UploadStep({ jd, onJd, onNext }: { jd: string; onJd: (jd: string) => vo
 
   return (
     <div className="space-y-6">
-      <CoachSays text={`Ooh, ${guessTitle(jd)}! I found ${comps.length} skills this job needs. We'll start with the first two today.`} />
+      <CoachSays stage="Your skills, mapped out" text={`Ooh, ${guessTitle(jd)}! I found ${comps.length} skills this job needs. Have a look, then let's find your starting point together.`} hint="Check that this is the right job description. You can change it before continuing to the first interview." />
       <Card>
         <p className="text-sm text-muted-foreground">Job you're applying for</p>
         <h1 className="text-2xl font-bold">{guessTitle(jd)}</h1>
