@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Post assessment rules live in src/lib/assess.ts with tests in src/test; keep them pure so an AI grader can replace them later.
+- Prototype progress is kept in browser storage (key coach-progress-v1); move to Lovable Cloud when real accounts are needed.
