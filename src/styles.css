@@ -74,25 +74,25 @@
 
 :root {
   --radius: 0.9rem;
-  --background: oklch(0.985 0.012 85);
+  --background: oklch(0.97 0.03 95);
   --foreground: oklch(0.25 0.03 200);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.129 0.042 264.695);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.5 0.09 185);
+  --primary: oklch(0.52 0.2 285);
   --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.95 0.03 75);
+  --secondary: oklch(0.8 0.13 20);
   --secondary-foreground: oklch(0.208 0.042 265.755);
   --muted: oklch(0.955 0.015 85);
   --muted-foreground: oklch(0.47 0.03 200);
-  --accent: oklch(0.93 0.05 40);
+  --accent: oklch(0.88 0.15 95);
   --accent-foreground: oklch(0.208 0.042 265.755);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.984 0.003 247.858);
   --border: oklch(0.9 0.02 85);
   --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.5 0.09 185);
+  --ring: oklch(0.52 0.2 285);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -154,3 +154,15 @@
     color: var(--color-foreground);
   }
 }
+
+@theme inline {
+  --shadow-pop: 4px 4px 0 0 var(--foreground);
+  --animate-float: float 4s ease-in-out infinite;
+  --animate-talk: talk .25s ease-in-out infinite alternate;
+  --animate-blink: blink 4s infinite;
+}
+@keyframes float { 50% { transform: translateY(-6px); } }
+@keyframes talk { to { transform: scaleY(.3); } }
+@keyframes blink { 0%,94%,100% { opacity: 1; } 97% { opacity: 0; } }
+.animate-talk, .animate-blink { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) { .animate-float, .animate-talk, .animate-blink { animation: none; } }
