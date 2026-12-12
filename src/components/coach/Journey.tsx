@@ -134,7 +134,7 @@ function Landing({ onStart }: { onStart: () => void }) {
       <div className="mx-auto grid max-w-5xl items-center gap-10 px-6 py-16 md:grid-cols-[1.2fr_1fr] md:py-24">
         <div>
           <p className="inline-flex rounded-full border-2 border-foreground bg-accent px-4 py-1.5 text-sm font-semibold">
-            From job ad to job offer 🎯 24/7 · free to try
+            From job ad to job offer 🎯
           </p>
           <h1 className="mt-6 text-4xl font-bold leading-tight tracking-tight text-balance sm:text-6xl">
             Build your competencies, <span className="text-primary">land your dream job.</span>
