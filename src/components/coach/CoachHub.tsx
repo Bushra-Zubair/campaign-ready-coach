@@ -119,7 +119,7 @@ function ModulePlayer({ m, mp, onChange, onBack }: { m: Module; mp: ModuleProgre
   const defaultSay =
     phase.kind === "lesson" ? (phase.i === 0 ? m.coachIntro : `Let's look at ${m.lessons[phase.i]?.title.toLowerCase() ?? "the next idea"}. ${m.lessons[phase.i]?.tip ?? "Read the example, then we'll practise it together."}`)
     : phase.kind === "quiz" ? "Quick check! No pressure — pick an answer and I'll explain."
-    : phase.kind === "task" ? `Hands-on time! ${m.tasks[phase.i]?.scenario ?? ""}`
+    : phase.kind === "task" ? `Hands-on time! ${m.tasks[phase.i]?.scenario ?? ""} ${m.tasks[phase.i]?.prompt ?? ""}`
     : `Amazing — you're now competent in ${m.competency}! 🎉`;
 
   return (
@@ -139,7 +139,7 @@ function ModulePlayer({ m, mp, onChange, onBack }: { m: Module; mp: ModuleProgre
         ))}
       </ol>
 
-      <CoachSays stage={phase.kind === "lesson" ? `Learn with me · ${phase.i + 1}/${m.lessons.length}` : phase.kind === "quiz" ? "Let's check your understanding" : phase.kind === "task" ? `Let's practise · ${phase.i + 1}/${m.tasks.length}` : "Celebrate your progress"} hint={phase.kind === "lesson" ? m.lessons[phase.i]?.tip ?? "Read the example and think about how you would use it in this job." : phase.kind === "task" ? (m.tasks[phase.i]?.kind === "number" ? "Use the numbers in the task, check the units, and show me your result." : "Keep the scenario facts beside you. Focus on the audience and what you want them to do next.") : "Try an answer. I'll help you understand it, and you can always try again."} text={coach ?? defaultSay} />
+      <CoachSays stage={phase.kind === "lesson" ? `Learn with me · ${phase.i + 1}/${m.lessons.length}` : phase.kind === "quiz" ? "Let's check your understanding" : phase.kind === "task" ? `Let's practise · ${phase.i + 1}/${m.tasks.length}` : "Celebrate your progress"} hint={phase.kind === "lesson" ? m.lessons[phase.i]?.tip ?? "Read the example and think about how you would use it in this job." : phase.kind === "task" ? taskHelp(m.tasks[phase.i]) : "First, read the question. Next, compare the choices with what we learned. Pick your answer and I'll explain the feedback. You can always try again."} text={coach ?? defaultSay} />
 
       {phase.kind === "lesson" && (() => {
         const l = m.lessons[phase.i];
@@ -201,6 +201,13 @@ function ModulePlayer({ m, mp, onChange, onBack }: { m: Module; mp: ModuleProgre
       )}
     </div>
   );
+}
+
+function taskHelp(task: Task | undefined) {
+  if (!task) return "Read the instructions, try your answer, and we'll improve it together.";
+  return task.kind === "number"
+    ? `First, find the numbers in the task. ${task.hint} Then enter your result and tap Check my work. We'll check it together!`
+    : `First, read the scenario and keep its facts beside you. Your task is: ${task.prompt} Next, focus on the audience and what you want them to do. Try your answer, then check your work with me.`;
 }
 
 function QuizView({ m, onPass, onGuide }: { m: Module; onPass: () => void; onGuide: (text: string) => void }) {

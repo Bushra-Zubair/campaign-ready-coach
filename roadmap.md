@@ -1,3 +1,3 @@
 # Current tasks
 
-No open tasks for Maya's consistent voice and playback controls.
+No open tasks for Maya's automatic guidance, spoken help and Stop controls.

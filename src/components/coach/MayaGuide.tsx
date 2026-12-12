@@ -5,9 +5,9 @@ import { GuidanceContext, type Guidance } from "./GuidanceContext";
 import { useMayaVoice } from "./useMayaVoice";
 
 export function MayaCompanion({ children }: { children: React.ReactNode }) {
-  const [guidance, setGuidance] = useState<Guidance>({ text: "I'm right here with you. Let's take this one step at a time!", stage: "Your next step", hint: "Focus on one small step. You don't need to know everything yet." });
+  const [guidance, setGuidance] = useState<Guidance>({ text: "", stage: "Your next step", hint: "Focus on one small step. You don't need to know everything yet." });
   const [showHint, setShowHint] = useState(false);
-  const voice = useMayaVoice(guidance.text);
+  const voice = useMayaVoice(showHint ? `Of course! Let's work through it together. ${guidance.hint}` : guidance.text);
   const update = useCallback((next: Guidance) => setGuidance(next), []);
 
   useEffect(() => {
@@ -27,14 +27,15 @@ export function MayaCompanion({ children }: { children: React.ReactNode }) {
             <p className="mt-2 leading-relaxed" aria-live="polite" aria-atomic="true">{guidance.text}</p>
           </div>
           <div className="mt-4 flex flex-wrap gap-3">
-            <button type="button" onClick={() => void voice.hear()} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">{voice.status !== "idle" ? <VolumeX className="size-4" aria-hidden /> : <Volume2 className="size-4" aria-hidden />}{voice.status !== "idle" ? "Stop Maya" : "Hear Maya"}</button>
-            <button type="button" aria-expanded={showHint} onClick={() => setShowHint((value) => !value)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"><Lightbulb className="size-4" aria-hidden />{showHint ? "Hide tip" : "Give me a tip"}</button>
+            <button type="button" onClick={() => voice.status !== "idle" ? voice.stop() : void voice.hear()} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">{voice.status !== "idle" ? <VolumeX className="size-4" aria-hidden /> : <Volume2 className="size-4" aria-hidden />}{voice.status !== "idle" ? "Stop Maya" : voice.blocked ? "Enable Maya's voice" : "Replay Maya"}</button>
+            <button type="button" aria-expanded={showHint} onClick={() => setShowHint((value) => !value)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"><Lightbulb className="size-4" aria-hidden />{showHint ? "Hide help" : "How do I do it?"}</button>
           </div>
           {showHint && <p className="mt-3 rounded-2xl bg-accent p-3 text-sm text-accent-foreground">{guidance.hint}</p>}
           {voice.status === "preparing" && <p role="status" className="mt-3 text-sm text-muted-foreground">Maya's getting ready to speak…</p>}
           {voice.status === "playing" && <p role="status" className="mt-3 text-sm text-muted-foreground">Maya is speaking…</p>}
           {voice.error && <p role="status" className="mt-3 text-sm text-muted-foreground">Maya's voice couldn't play just now. You can try again; her guidance is here in writing.</p>}
-          <p className="mt-4 border-t border-border pt-4 text-xs text-muted-foreground">Your work leads the way. Tap to listen whenever you like.</p>
+          {voice.blocked && <p role="status" className="mt-3 text-sm text-muted-foreground">Your browser needs one tap to allow Maya's audio. After that, new guidance speaks automatically.</p>}
+          <p className="mt-4 border-t border-border pt-4 text-xs text-muted-foreground">Maya talks you through each step automatically. Stop her whenever you like.</p>
         </aside>
         <div className="min-w-0">{children}</div>
       </div>

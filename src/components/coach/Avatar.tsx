@@ -23,7 +23,7 @@ export function Avatar({ size = 96, talking = false }: { size?: number; talking?
 /** Avatar with a speech bubble and an optional read-aloud button. */
 export function CoachSays({ text, size = 80, stage = "Let's do this together", hint = "Take your time. Read the instructions, try it out, and we'll improve it together." }: { text: string; size?: number; stage?: string; hint?: string }) {
   const guide = useContext(GuidanceContext);
-  const voice = useMayaVoice(text);
+  const voice = useMayaVoice(text, !guide);
   useEffect(() => {
     if (guide) guide({ text, stage, hint });
   }, [guide, text, stage, hint]);
@@ -33,9 +33,10 @@ export function CoachSays({ text, size = 80, stage = "Let's do this together", h
       <Avatar size={size} talking={voice.status === "playing"} />
       <div className="relative min-w-0 flex-1 rounded-3xl rounded-bl-md border-2 border-foreground bg-card px-5 py-4 shadow-pop">
         <p className="text-base leading-relaxed" aria-live="polite">{text}</p>
-        <button onClick={() => void voice.hear()} className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-          {voice.status !== "idle" ? <VolumeX className="size-4" aria-hidden /> : <Volume2 className="size-4" aria-hidden />} {voice.status !== "idle" ? "Stop Maya" : "Hear Maya"}
+        <button onClick={() => voice.status !== "idle" ? voice.stop() : void voice.hear()} className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+          {voice.status !== "idle" ? <VolumeX className="size-4" aria-hidden /> : <Volume2 className="size-4" aria-hidden />} {voice.status !== "idle" ? "Stop Maya" : voice.blocked ? "Enable Maya's voice" : "Replay Maya"}
         </button>
+        {voice.blocked && <p role="status" className="text-sm text-muted-foreground">Your browser needs one tap to allow Maya's audio. After that, new guidance speaks automatically.</p>}
         {voice.status === "preparing" && <p role="status" className="text-sm text-muted-foreground">Maya's getting ready to speak…</p>}
         {voice.error && <p role="status" className="text-sm text-muted-foreground">Maya's voice couldn't play just now. You can try again.</p>}
       </div>
