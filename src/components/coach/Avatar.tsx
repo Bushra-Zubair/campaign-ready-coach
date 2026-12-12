@@ -1,6 +1,23 @@
 import { useEffect, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 
+type SpeakHandlers = { onstart?: () => void; onend?: () => void };
+
+/** Speak with the browser's built-in voice. Returns false when speech isn't available. */
+export function speak(text: string, h: SpeakHandlers = {}) {
+  const synth = typeof window === "undefined" ? undefined : window.speechSynthesis;
+  if (!synth) return false;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = 1.02;
+  u.pitch = 1.15;
+  u.onstart = () => h.onstart?.();
+  u.onend = () => h.onend?.();
+  u.onerror = () => h.onend?.();
+  synth.speak(u);
+  return true;
+}
+
 /** Maya, the friendly coach. Mouth animates while she "talks". */
 export function Avatar({ size = 96, talking = false }: { size?: number; talking?: boolean }) {
   return (
@@ -26,22 +43,18 @@ export function CoachSays({ text, size = 80 }: { text: string; size?: number }) 
     const t = setTimeout(() => setTalking(false), Math.min(4000, text.length * 40));
     return () => { clearTimeout(t); window.speechSynthesis?.cancel(); };
   }, [text]);
-  const speak = () => {
+  const toggle = () => {
     const synth = window.speechSynthesis;
-    if (!synth) return;
-    if (synth.speaking) { synth.cancel(); setTalking(false); return; }
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = 1.02; u.pitch = 1.15;
-    u.onend = () => setTalking(false);
+    if (synth?.speaking) { synth.cancel(); setTalking(false); return; }
     setTalking(true);
-    synth.speak(u);
+    speak(text, { onend: () => setTalking(false) });
   };
   return (
     <div className="flex items-end gap-3">
       <Avatar size={size} talking={talking} />
       <div className="relative min-w-0 flex-1 rounded-3xl rounded-bl-md border-2 border-foreground bg-card px-5 py-4 shadow-pop">
         <p className="text-base leading-relaxed" aria-live="polite">{text}</p>
-        <button onClick={speak} className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+        <button onClick={toggle} className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
           {talking ? <VolumeX className="size-4" aria-hidden /> : <Volume2 className="size-4" aria-hidden />} {talking ? "Stop" : "Hear Maya"}
         </button>
       </div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, CoachSays } from "./Avatar";
+import { Greeting } from "./Greeting";
 import { extractCompetencies, guessTitle, type Competency } from "@/lib/competencies";
 import { Upload, FileText } from "lucide-react";
 import { CoachHub } from "./CoachHub";
@@ -147,8 +148,7 @@ function Landing({ onStart }: { onStart: () => void }) {
         <div className="relative mx-auto">
           <div className="absolute -inset-6 -z-0 rounded-full bg-secondary/40 blur-2xl" aria-hidden />
           <div className="relative flex flex-col items-center gap-4">
-            <Avatar size={220} talking />
-            <div className="rounded-3xl rounded-tl-md border-2 border-foreground bg-card px-5 py-3 font-medium shadow-pop">Hi! I'm Maya, your coach 👋</div>
+            <Greeting />
           </div>
         </div>
       </div>
