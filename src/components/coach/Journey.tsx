@@ -8,13 +8,14 @@ import { extractCompetencies, guessTitle, type Competency } from "@/lib/competen
 import { Upload, FileText } from "lucide-react";
 import { CoachHub } from "./CoachHub";
 import { modules, moduleLevel, type Progress } from "@/lib/modules";
-import { Check, Plug, Sparkles, Award } from "lucide-react";
+import { Check, Plug, Sparkles, Award, ExternalLink } from "lucide-react";
+import { interviewUrl, readInterviewResult, RESULT_PARAMS, MET_SCORE, type InterviewResult } from "@/lib/interview";
 
 const steps = ["Job description", "Pre-screening", "AI Coach", "Post-screening", "Certificate"] as const;
 
 
 
-type State = { started: boolean; jd: string; step: number; progress: Progress };
+type State = { started: boolean; jd: string; step: number; progress: Progress; pre?: InterviewResult | undefined; post?: InterviewResult | undefined };
 const initial: State = { started: false, jd: "", step: 0, progress: {} };
 const KEY = "coach-progress-v2";
 
@@ -22,7 +23,20 @@ export function Journey() {
   const [s, setS] = useState<State>(initial);
   useEffect(() => {
     const raw = localStorage.getItem(KEY);
-    if (raw) setS({ ...initial, ...(JSON.parse(raw) as Partial<State>) });
+    let next: State = raw ? { ...initial, ...(JSON.parse(raw) as Partial<State>) } : initial;
+    // Coming back from Student Succeed's scorecard: the first attempt is the
+    // pre-screening, a later one the post-screening.
+    const result = readInterviewResult(window.location.search);
+    if (result) {
+      next = result.attempt === 1 || !next.pre
+        ? { ...next, started: true, pre: result, step: Math.max(next.step, 2) }
+        : { ...next, started: true, post: result, step: 4 };
+      localStorage.setItem(KEY, JSON.stringify(next));
+      const url = new URL(window.location.href);
+      RESULT_PARAMS.forEach((p) => url.searchParams.delete(p));
+      window.history.replaceState(null, "", url.toString());
+    }
+    setS(next);
   }, []);
   const update = (p: Partial<State>) =>
     setS((prev) => {
@@ -72,9 +86,9 @@ export function Journey() {
 
         <MayaCompanion>
         {s.step === 0 && <UploadStep jd={s.jd} onJd={(jd) => update({ jd })} onNext={() => update({ step: 1 })} />}
-        {s.step === 1 && <PluginStep title="Pre-screening interview" desc="A short conversation to understand the applicant's starting point. This step will be powered by our partner's interview tool." onNext={() => update({ step: 2 })} />}
-        {s.step === 2 && <CoachHub progress={s.progress} onProgress={(progress) => update({ progress })} onFinish={() => update({ step: 3 })} />}
-        {s.step === 3 && <PluginStep title="Post-screening interview" desc="A final conversation to confirm the applicant is ready for the role. Powered by our partner's interview tool." onNext={() => update({ step: 4 })} />}
+        {s.step === 1 && <InterviewStep title="Pre-screening interview" desc="A short voice interview with Sarah, a senior marketing interviewer on Student Succeed. Your scores show where to start training." result={s.pre} onNext={() => update({ step: 2 })} />}
+        {s.step === 2 && <CoachHub progress={s.progress} interview={s.pre} onProgress={(progress) => update({ progress })} onFinish={() => update({ step: 3 })} />}
+        {s.step === 3 && <InterviewStep title="Post-screening interview" desc="The same interview again on Student Succeed, scored on the same skills, so you can see how far you have come." result={s.post} onNext={() => update({ step: 4 })} />}
         {s.step === 4 && <CertificateStep s={s} />}
         </MayaCompanion>
       </main>
@@ -86,17 +100,48 @@ function Card({ children }: { children: React.ReactNode }) {
   return <section className="rounded-3xl border-2 border-foreground bg-card p-6 shadow-pop sm:p-8">{children}</section>;
 }
 
-function PluginStep({ title, desc, onNext }: { title: string; desc: string; onNext: () => void }) {
+function SkillScores({ r, before }: { r: InterviewResult; before?: InterviewResult | undefined }) {
+  const names = Object.fromEntries([...modules.map((m) => [m.id, m.competency] as const), ["teamwork", "Teamwork & communication"] as const]);
+  return (
+    <ul className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
+      {Object.entries(r.skills).map(([slug, score]) => {
+        const prev = before?.skills[slug];
+        return (
+          <li key={slug} className="flex items-center gap-2 rounded-xl bg-muted px-3 py-2">
+            <span className={`size-2 rounded-full ${score >= MET_SCORE ? "bg-green-600" : "bg-amber-500"}`} aria-hidden />
+            <span className="min-w-0 flex-1">{names[slug] ?? slug}</span>
+            <span className="font-semibold tabular-nums">{score}</span>
+            {prev !== undefined && <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">{score - prev >= 0 ? `+${score - prev}` : score - prev}</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function InterviewStep({ title, desc, result, onNext }: { title: string; desc: string; result?: InterviewResult | undefined; onNext: () => void }) {
+  const pre = title.startsWith("Pre");
   return (
     <Card>
-      <CoachSays stage={title} text={title.startsWith("Pre") ? "Before we practise, let's find your starting point. This interview isn't connected yet, so use the demo button and I'll take you into training!" : "Look how far you've come! This final interview will help you show what you've learned. For now, use the demo button to see your certificate."} hint="The interview is a partner-tool placeholder. The demo button only moves you to the next screen; it doesn't assess an interview." />
-      <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1 text-xs text-secondary-foreground"><Plug className="size-3.5" aria-hidden /> Connected module · placeholder</div>
+      <CoachSays stage={title} text={result ? `Your interview is in! You scored ${result.overall} overall. Let's see what it tells us.` : pre ? "Before we practise, let's find your starting point. Do a short voice interview on Student Succeed, then come back here with your results." : "Look how far you've come! Do the interview once more on Student Succeed, and we'll compare it with your first one."} hint="The interview opens on Student Succeed. When your scorecard is ready, use its link back to Workforce Coach and your scores come with you." />
+      <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1 text-xs text-secondary-foreground"><Plug className="size-3.5" aria-hidden /> Powered by Student Succeed</div>
       <h1 className="text-2xl font-semibold">{title}</h1>
       <p className="mt-2 max-w-xl text-muted-foreground">{desc}</p>
-      <div className="mt-6 grid place-items-center rounded-xl border-2 border-dashed px-6 py-12 text-center text-sm text-muted-foreground">
-        The partner interview will appear here once it's connected.
-      </div>
-      <Button className="mt-6" onClick={onNext}>Mark as complete (demo)</Button>
+      {result ? (
+        <>
+          <p className="mt-6 text-sm text-muted-foreground">Overall interview score</p>
+          <p className="text-4xl font-bold tabular-nums text-primary">{result.overall}</p>
+          <SkillScores r={result} />
+          <Button className="mt-6" onClick={onNext}>{pre ? "See my training plan" : "See my certificate"}</Button>
+        </>
+      ) : (
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <Button asChild size="lg" className="rounded-full">
+            <a href={interviewUrl()}><ExternalLink className="size-4" aria-hidden /> Start the interview on Student Succeed</a>
+          </Button>
+          <Button variant="ghost" size="sm" onClick={onNext}>Skip for now (demo)</Button>
+        </div>
+      )}
     </Card>
   );
 }
@@ -119,6 +164,12 @@ function CertificateStep({ s }: { s: State }) {
             return <li key={m.id} className="flex items-center gap-2 rounded-xl bg-muted px-3 py-2"><span aria-hidden>{m.emoji}</span><span className="min-w-0 flex-1">{m.competency}</span>{ok ? <Check className="size-4 text-primary" aria-label="Competent" /> : <span className="text-xs text-muted-foreground">In progress</span>}</li>;
           })}
         </ul>
+        {s.pre && s.post && (
+          <div className="mt-6 rounded-xl border-2 border-foreground p-4 text-left">
+            <p className="text-sm font-semibold">Interview score: {s.pre.overall} before training, {s.post.overall} after</p>
+            <SkillScores r={s.post} before={s.pre} />
+          </div>
+        )}
         <dl className="mt-6 grid grid-cols-2 gap-4 rounded-xl bg-muted p-4 text-sm">
           <div><dt className="text-muted-foreground">Average best score</dt><dd className="text-xl font-semibold">{best}%</dd></div>
           <div><dt className="text-muted-foreground">Total attempts</dt><dd className="text-xl font-semibold">{attempts}</dd></div>
