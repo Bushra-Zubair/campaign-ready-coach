@@ -1,4 +1,8 @@
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation } from "@tanstack/react-query";
+import { Loader2, Sparkles } from "lucide-react";
+import { gradeWithAi } from "@/lib/grade.functions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -165,6 +169,7 @@ function ModulePlayer({ m, mp, onChange, onBack }: { m: Module; mp: ModuleProgre
         return (
           <TaskView
             key={t.id}
+            moduleId={m.id}
             task={t}
             index={phase.i}
             total={m.tasks.length}
@@ -172,7 +177,7 @@ function ModulePlayer({ m, mp, onChange, onBack }: { m: Module; mp: ModuleProgre
             passedBefore={tp.passed}
             onGraded={(g) => {
               onChange({ ...mp, tasks: { ...mp.tasks, [t.id]: { attempts: tp.attempts + 1, passed: tp.passed || g.passed, best: Math.max(tp.best, g.score) } } });
-              setCoach(g.passed ? "Yes!! That's exactly it. You're getting really good at this." : `Good try! Here's one thing to fix: ${g.fix ?? ""}`);
+              setCoach(g.coach ? (g.passed ? g.coach : `${g.coach} One thing to fix: ${g.fix ?? ""}`) : g.passed ? "Yes!! That's exactly it. You're getting really good at this." : `Good try! Here's one thing to fix: ${g.fix ?? ""}`);
             }}
             onNext={() => {
               setCoach(null);
@@ -226,19 +231,25 @@ function QuizView({ m, onPass }: { m: Module; onPass: () => void }) {
   );
 }
 
-function TaskView({ task, index, total, attempts, passedBefore, onGraded, onNext }: {
-  task: Task; index: number; total: number; attempts: number; passedBefore: boolean; onGraded: (g: Grade) => void; onNext: () => void;
+type ShownGrade = Grade & { coach?: string; byAi?: boolean };
+
+function TaskView({ moduleId, task, index, total, attempts, passedBefore, onGraded, onNext }: {
+  moduleId: string; task: Task; index: number; total: number; attempts: number; passedBefore: boolean; onGraded: (g: ShownGrade) => void; onNext: () => void;
 }) {
+  const grader = useServerFn(gradeWithAi);
+  const ai = useMutation({ mutationFn: grader });
   const [text, setText] = useState("");
   const [choice, setChoice] = useState<number | null>(null);
   const [picked, setPicked] = useState<number[]>([]);
   const [num, setNum] = useState("");
-  const [grade, setGrade] = useState<Grade | null>(null);
+  const [grade, setGrade] = useState<ShownGrade | null>(null);
 
-  const check = () => {
-    let g: Grade;
-    if (task.kind === "write") g = gradeWrite(task.rules, text);
-    else if (task.kind === "choose") {
+  const check = async () => {
+    let g: ShownGrade;
+    if (task.kind === "write") {
+      try { g = await ai.mutateAsync({ data: { moduleId, taskId: task.id, answer: text } }); }
+      catch { g = gradeWrite(task.rules, text); }
+    } else if (task.kind === "choose") {
       const ok = choice === task.answer;
       g = { score: ok ? 100 : 0, passed: ok, fix: ok ? null : (task.options[choice ?? 0]?.feedback ?? null), checks: [{ label: "Best choice", ok }] };
     } else if (task.kind === "pickMany") g = gradePickMany(task.options, task.correct, picked);
@@ -297,7 +308,9 @@ function TaskView({ task, index, total, attempts, passedBefore, onGraded, onNext
       </div>
 
       <div className="mt-5 flex flex-wrap gap-3">
-        <Button disabled={!ready} onClick={check}>Check my work</Button>
+        <Button disabled={!ready || ai.isPending} onClick={() => void check()}>
+          {ai.isPending ? <><Loader2 className="size-4 animate-spin" aria-hidden /> Maya is reading your work…</> : task.kind === "write" ? <><Sparkles className="size-4" aria-hidden /> Check with AI</> : "Check my work"}
+        </Button>
         {(passedBefore || grade?.passed) && <Button variant="outline" onClick={onNext}>{index + 1 < total ? "Next task" : "Finish module"}</Button>}
       </div>
 
@@ -308,6 +321,7 @@ function TaskView({ task, index, total, attempts, passedBefore, onGraded, onNext
             <span className="text-2xl font-bold text-primary">{grade.score}%</span>
           </div>
           <Bar value={grade.score} className="mt-3" aria-label="Score" />
+          {task.kind === "write" && <p className="mt-2 text-xs text-muted-foreground">{grade.byAi ? "✨ Checked by AI" : "Checked with quick rules (AI unavailable right now)"}</p>}
           {grade.fix && <p className="mt-4 rounded-xl bg-accent px-4 py-3 text-sm text-accent-foreground"><strong>One thing to fix:</strong> {grade.fix}</p>}
           {task.kind === "choose" && grade.passed && <p className="mt-3 text-sm">{task.options[task.answer]?.feedback}</p>}
           {grade.checks.length > 1 && (

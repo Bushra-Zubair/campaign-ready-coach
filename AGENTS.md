@@ -31,3 +31,4 @@ use the editor.
 
 - Coach modules, task data and grading rules live in src/lib/modules.ts (social post rules in assess.ts), tested in src/test; keep them pure so an AI grader can replace them later.
 - Prototype progress is kept in browser storage (key coach-progress-v2); move to Lovable Cloud when real accounts are needed.
+- Written tasks are graded by AI (src/lib/grade.server.ts via gradeWithAi server function, Lovable AI Gateway, model openai/gpt-6-astra) using each task's rule labels as the rubric; the rule-based grader in modules.ts is the fallback when AI fails.
