@@ -10,6 +10,7 @@ import { Progress as Bar } from "@/components/ui/progress";
 import { ArrowLeft, Check, Circle, RotateCcw, Lightbulb, Lock } from "lucide-react";
 import { CoachSays } from "./Avatar";
 import { CourseOverview } from "./CourseOverview";
+import { recommendedModuleIds, type InterviewResult } from "@/lib/interview";
 import {
   modules, gradeWrite, gradePickMany, gradeNumber, moduleLevel,
   type Module, type Task, type Grade, type Progress, type ModuleProgress,
@@ -21,7 +22,7 @@ function Card({ children, className = "" }: { children: React.ReactNode; classNa
   return <section className={`rounded-3xl border-2 border-foreground bg-card p-6 shadow-pop sm:p-8 ${className}`}>{children}</section>;
 }
 
-export function CoachHub({ progress, onProgress, onFinish }: { progress: Progress; onProgress: (p: Progress) => void; onFinish: () => void }) {
+export function CoachHub({ progress, interview, onProgress, onFinish }: { progress: Progress; interview?: InterviewResult | undefined; onProgress: (p: Progress) => void; onFinish: () => void }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const open = modules.find((m) => m.id === openId);
   const competent = modules.filter((m) => moduleLevel(m, progress[m.id]) === "Competent").length;
@@ -38,7 +39,10 @@ export function CoachHub({ progress, onProgress, onFinish }: { progress: Progres
     );
   }
 
-  const next = modules.find((m) => moduleLevel(m, progress[m.id]) !== "Competent");
+  // Start with what the pre-screening interview found weakest, then the rest in course order.
+  const recommended = recommendedModuleIds(interview);
+  const ordered = [...recommended.map((id) => modules.find((m) => m.id === id)!).filter(Boolean), ...modules.filter((m) => !recommended.includes(m.id))];
+  const next = ordered.find((m) => moduleLevel(m, progress[m.id]) !== "Competent");
   return (
     <div className="space-y-6">
       <CoachSays stage="Your personal plan" hint="Choose a skill, learn the ideas with me, then put them into practice. Your quiz and task results tell us what to work on next." text={allDone ? "You did it — every skill is green! You're ready for your final interview." : competent === 0 ? "Here's your personal development plan. Six course units, a twelve-week study calendar, and clear learning outcomes. We’ll learn, practise and review your evidence together — at your own pace!" : `Nice progress — ${competent} of ${modules.length} skills done! Next up: ${next?.competency ?? ""}.`} />
@@ -55,6 +59,28 @@ export function CoachHub({ progress, onProgress, onFinish }: { progress: Progres
         {next && <Button className="mt-4 rounded-full" onClick={() => setOpenId(next.id)}>Continue with Maya</Button>}
         <p className="mt-3 text-sm text-muted-foreground">Each skill goes <strong>Not started → Training → Competent</strong>. You become competent by passing the quiz and every hands-on task.</p>
       </Card>
+
+      {recommended.length > 0 && (
+        <Card>
+          <p className="text-sm text-muted-foreground">From your pre-screening interview ({interview?.overall} overall)</p>
+          <h2 className="text-xl font-bold">Start with these skills</h2>
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+            {recommended.map((id) => {
+              const m = modules.find((x) => x.id === id);
+              if (!m) return null;
+              return (
+                <li key={id}>
+                  <button onClick={() => setOpenId(id)} className="flex min-h-11 w-full items-center gap-3 rounded-2xl border-2 border-foreground bg-accent px-4 py-3 text-left hover:bg-accent/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <span className="text-2xl" aria-hidden>{m.emoji}</span>
+                    <span className="min-w-0 flex-1 font-medium">{m.competency}</span>
+                    <span className="text-sm tabular-nums text-muted-foreground">{interview?.skills[id]}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
 
       <CourseOverview progress={progress} onOpen={setOpenId} />
 
