@@ -9,8 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Progress as Bar } from "@/components/ui/progress";
 import { ArrowLeft, Check, Circle, RotateCcw, Lightbulb, Lock } from "lucide-react";
 import { CoachSays } from "./Avatar";
+import { CourseOverview } from "./CourseOverview";
 import {
-  modules, gradeWrite, gradePickMany, gradeNumber, moduleLevel, moduleProgressPct,
+  modules, gradeWrite, gradePickMany, gradeNumber, moduleLevel,
   type Module, type Task, type Grade, type Progress, type ModuleProgress,
 } from "@/lib/modules";
 
@@ -19,8 +20,6 @@ const emptyMp: ModuleProgress = { lessons: false, quiz: false, tasks: {} };
 function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return <section className={`rounded-3xl border-2 border-foreground bg-card p-6 shadow-pop sm:p-8 ${className}`}>{children}</section>;
 }
-
-const levelStyle = { "Not started": "bg-muted text-muted-foreground", Training: "bg-accent text-accent-foreground", Competent: "bg-primary text-primary-foreground" } as const;
 
 export function CoachHub({ progress, onProgress, onFinish }: { progress: Progress; onProgress: (p: Progress) => void; onFinish: () => void }) {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -40,10 +39,9 @@ export function CoachHub({ progress, onProgress, onFinish }: { progress: Progres
   }
 
   const next = modules.find((m) => moduleLevel(m, progress[m.id]) !== "Competent");
-  const weeks = [1, 2, 3];
   return (
     <div className="space-y-6">
-      <CoachSays stage="Your personal plan" hint="Choose a skill, learn the ideas with me, then put them into practice. Your quiz and task results tell us what to work on next." text={allDone ? "You did it — every skill is green! You're ready for your final interview." : competent === 0 ? "Here's your personal development plan. Six skills, three weeks, all at your own pace. Start whenever you like — I'll be right here!" : `Nice progress — ${competent} of ${modules.length} skills done! Next up: ${next?.competency ?? ""}.`} />
+      <CoachSays stage="Your personal plan" hint="Choose a skill, learn the ideas with me, then put them into practice. Your quiz and task results tell us what to work on next." text={allDone ? "You did it — every skill is green! You're ready for your final interview." : competent === 0 ? "Here's your personal development plan. Six course units, a twelve-week study calendar, and clear learning outcomes. We’ll learn, practise and review your evidence together — at your own pace!" : `Nice progress — ${competent} of ${modules.length} skills done! Next up: ${next?.competency ?? ""}.`} />
 
       <Card>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
@@ -58,36 +56,7 @@ export function CoachHub({ progress, onProgress, onFinish }: { progress: Progres
         <p className="mt-3 text-sm text-muted-foreground">Each skill goes <strong>Not started → Training → Competent</strong>. You become competent by passing the quiz and every hands-on task.</p>
       </Card>
 
-      {weeks.map((w) => (
-        <section key={w} aria-labelledby={`week-${w}`}>
-          <h2 id={`week-${w}`} className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">Week {w}</h2>
-          <ul className="grid gap-4 sm:grid-cols-2">
-            {modules.filter((m) => m.week === w).map((m) => {
-              const lvl = moduleLevel(m, progress[m.id]);
-              const pct = moduleProgressPct(m, progress[m.id]);
-              return (
-                <li key={m.id}>
-                  <button onClick={() => setOpenId(m.id)} className="group flex h-full w-full flex-col rounded-3xl border-2 border-foreground bg-card p-5 text-left shadow-pop transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-ring">
-                    <div className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
-                      <span className="text-3xl" aria-hidden>{m.emoji}</span>
-                      <span className="min-w-0">
-                        <span className="block truncate font-semibold">{m.competency}</span>
-                        <span className="block truncate text-sm text-muted-foreground">{m.title}</span>
-                      </span>
-                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${levelStyle[lvl]}`}>{lvl}</span>
-                    </div>
-                    <Bar value={pct} className="mt-4 h-2" aria-label={`${m.competency} progress`} />
-                    <span className="mt-3 flex w-full justify-between text-xs text-muted-foreground">
-                      <span>{m.lessons.length} lessons · quiz · {m.tasks.length} hands-on tasks</span>
-                      <span>~{m.minutes} min</span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
+      <CourseOverview progress={progress} onOpen={setOpenId} />
 
       <Card className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
@@ -108,7 +77,7 @@ type Phase = { kind: "lesson"; i: number } | { kind: "quiz" } | { kind: "task"; 
 function ModulePlayer({ m, mp, onChange, onBack }: { m: Module; mp: ModuleProgress; onChange: (mp: ModuleProgress) => void; onBack: () => void }) {
   const firstOpenTask = m.tasks.findIndex((t) => !mp.tasks[t.id]?.passed);
   const [phase, setPhase] = useState<Phase>(
-    !mp.lessons ? { kind: "lesson", i: 0 } : !mp.quiz ? { kind: "quiz" } : firstOpenTask >= 0 ? { kind: "task", i: firstOpenTask } : { kind: "done" },
+    !mp.lessons ? { kind: "lesson", i: Math.max(0, m.lessons.findIndex((_, i) => !(mp.completedLessons ?? []).includes(i))) } : !mp.quiz ? { kind: "quiz" } : firstOpenTask >= 0 ? { kind: "task", i: firstOpenTask } : { kind: "done" },
   );
   const [coach, setCoach] = useState<string | null>(null);
   const stages = [
@@ -153,7 +122,14 @@ function ModulePlayer({ m, mp, onChange, onBack }: { m: Module; mp: ModuleProgre
             {l.tip && <p className="mt-4 flex gap-2 rounded-2xl bg-accent px-4 py-3 text-sm text-accent-foreground"><Lightbulb className="size-4 shrink-0" aria-hidden /> {l.tip}</p>}
             <div className="mt-6 flex gap-3">
               {phase.i > 0 && <Button variant="outline" onClick={() => { setCoach(null); setPhase({ kind: "lesson", i: phase.i - 1 }); }}>Back</Button>}
-              <Button onClick={() => { setCoach(null); if (last) { onChange({ ...mp, lessons: true }); setPhase({ kind: "quiz" }); } else setPhase({ kind: "lesson", i: phase.i + 1 }); }}>
+              <Button onClick={() => {
+                setCoach(null);
+                const completedLessons = [...new Set([...(mp.completedLessons ?? []), phase.i])];
+                const lessons = mp.lessons || m.lessons.every((_, i) => completedLessons.includes(i));
+                onChange({ ...mp, completedLessons, lessons });
+                if (last && lessons) setPhase({ kind: "quiz" });
+                else setPhase({ kind: "lesson", i: last ? Math.max(0, m.lessons.findIndex((_, i) => !completedLessons.includes(i))) : phase.i + 1 });
+              }}>
                 {last ? "Take the quiz" : "Next"}
               </Button>
             </div>

@@ -190,12 +190,12 @@ export function gradeNumber(answer: number, tolerance: number, value: number, hi
 }
 
 export type TaskProgress = { attempts: number; passed: boolean; best: number };
-export type ModuleProgress = { lessons: boolean; quiz: boolean; tasks: Record<string, TaskProgress> };
+export type ModuleProgress = { lessons: boolean; completedLessons?: number[]; quiz: boolean; tasks: Record<string, TaskProgress> };
 export type Progress = Record<string, ModuleProgress>;
 export type Level = "Not started" | "Training" | "Competent";
 
 export function moduleLevel(m: Module, p: ModuleProgress | undefined): Level {
-  if (!p || (!p.lessons && !p.quiz && Object.keys(p.tasks).length === 0)) return "Not started";
+  if (!p || (!p.lessons && !(p.completedLessons?.length) && !p.quiz && Object.keys(p.tasks).length === 0)) return "Not started";
   const allTasks = m.tasks.every((t) => p.tasks[t.id]?.passed);
   return p.quiz && allTasks ? "Competent" : "Training";
 }
