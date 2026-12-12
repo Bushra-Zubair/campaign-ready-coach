@@ -42,7 +42,7 @@ it("recommends modules below the met line, weakest first, never teamwork", () =>
 
 it("builds the interview link with the job id", () => {
   expect(interviewUrl({})).toBe(
-    "https://studentsucceed.com/student/ai/interview?persona=sarah-chen-marketing",
+    "https://studentsucceed.com/student/ai/interview?persona=sarah-chen-marketing&job=1173706",
   );
   expect(interviewUrl({ VITE_SS_JOB_ID: "123" })).toBe(
     "https://studentsucceed.com/student/ai/interview?persona=sarah-chen-marketing&job=123",

@@ -24,10 +24,13 @@ const KNOWN = new Set([...modules.map((m) => m.id), "teamwork"]);
 const DEFAULT_INTERVIEW_URL =
   "https://studentsucceed.com/student/ai/interview?persona=sarah-chen-marketing";
 
-/** Where the interview step sends the applicant. Set VITE_SS_JOB_ID to the job's id on Student Succeed. */
+/** The demo job on Student Succeed: Together AI, Senior Digital Marketing Manager (job 1173706). */
+const DEFAULT_JOB_ID = "1173706";
+
+/** Where the interview step sends the applicant. VITE_SS_JOB_ID overrides the demo job. */
 export function interviewUrl(env: Record<string, string | undefined> = import.meta.env): string {
   const url = new URL(env["VITE_SS_INTERVIEW_URL"] || DEFAULT_INTERVIEW_URL);
-  if (env["VITE_SS_JOB_ID"]) url.searchParams.set("job", env["VITE_SS_JOB_ID"]);
+  url.searchParams.set("job", env["VITE_SS_JOB_ID"] || DEFAULT_JOB_ID);
   return url.toString();
 }
 
