@@ -5,18 +5,21 @@ import { CoachSays } from "./Avatar";
 import { Greeting } from "./Greeting";
 import { MayaCompanion } from "./MayaGuide";
 import { extractCompetencies, guessTitle, type Competency } from "@/lib/competencies";
-import { Upload, FileText } from "lucide-react";
+import { Upload, FileText, Search } from "lucide-react";
+import { MayaChat } from "./MayaChat";
+import { searchJobs } from "@/lib/job-catalog";
+import type { ChatMessage, RoleSuggestion } from "@/lib/career-chat";
 import { CoachHub } from "./CoachHub";
 import { modules, moduleLevel, type Progress } from "@/lib/modules";
 import { Check, Plug, Sparkles, Award } from "lucide-react";
 
-const steps = ["Job description", "Pre-screening", "AI Coach", "Post-screening", "Certificate"] as const;
+const steps = ["Chat with Maya", "Find a job", "AI Coach", "Post-screening", "Certificate"] as const;
 
 
 
-type State = { started: boolean; jd: string; step: number; progress: Progress };
-const initial: State = { started: false, jd: "", step: 0, progress: {} };
-const KEY = "coach-progress-v2";
+type State = { started: boolean; jd: string; step: number; progress: Progress; chat: ChatMessage[]; suggestions: RoleSuggestion[]; role: string };
+const initial: State = { started: false, jd: "", step: 0, progress: {}, chat: [], suggestions: [], role: "" };
+const KEY = "coach-progress-v3";
 
 export function Journey() {
   const [s, setS] = useState<State>(initial);
@@ -71,8 +74,8 @@ export function Journey() {
         </nav>
 
         <MayaCompanion>
-        {s.step === 0 && <UploadStep jd={s.jd} onJd={(jd) => update({ jd })} onNext={() => update({ step: 1 })} />}
-        {s.step === 1 && <PluginStep title="Pre-screening interview" desc="A short conversation to understand the applicant's starting point. This step will be powered by our partner's interview tool." onNext={() => update({ step: 2 })} />}
+        {s.step === 0 && <MayaChat chat={s.chat} suggestions={s.suggestions} onChange={(chat, suggestions) => update({ chat, suggestions })} onPick={(role) => update({ role, step: 1 })} />}
+        {s.step === 1 && <UploadStep jd={s.jd} role={s.role} onJd={(jd) => update({ jd })} onNext={() => update({ step: 2 })} />}
         {s.step === 2 && <CoachHub progress={s.progress} onProgress={(progress) => update({ progress })} onFinish={() => update({ step: 3 })} />}
         {s.step === 3 && <PluginStep title="Post-screening interview" desc="A final conversation to confirm the applicant is ready for the role. Powered by our partner's interview tool." onNext={() => update({ step: 4 })} />}
         {s.step === 4 && <CertificateStep s={s} />}
@@ -89,7 +92,7 @@ function Card({ children }: { children: React.ReactNode }) {
 function PluginStep({ title, desc, onNext }: { title: string; desc: string; onNext: () => void }) {
   return (
     <Card>
-      <CoachSays stage={title} text={title.startsWith("Pre") ? "Before we practise, let's find your starting point. This interview isn't connected yet, so use the demo button and I'll take you into training!" : "Look how far you've come! This final interview will help you show what you've learned. For now, use the demo button to see your certificate."} hint="The interview is a partner-tool placeholder. The demo button only moves you to the next screen; it doesn't assess an interview." />
+      <CoachSays stage={title} text={"Look how far you've come! This final interview will help you show what you've learned. For now, use the demo button to see your certificate."} hint="The interview is a partner-tool placeholder. The demo button only moves you to the next screen; it doesn't assess an interview." />
       <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1 text-xs text-secondary-foreground"><Plug className="size-3.5" aria-hidden /> Connected module · placeholder</div>
       <h1 className="text-2xl font-semibold">{title}</h1>
       <p className="mt-2 max-w-xl text-muted-foreground">{desc}</p>
@@ -146,7 +149,7 @@ function Landing({ onStart }: { onStart: () => void }) {
             Let's go 🚀
           </Button>
           <ol className="mt-10 flex flex-wrap gap-2 text-sm">
-            {["Upload job", "Quick chat", "Train with Maya", "Final chat", "Certificate"].map((t, i) => (
+            {["Chat with Maya", "Find a job", "Train with Maya", "Final chat", "Certificate"].map((t, i) => (
               <li key={t} className="rounded-full bg-card px-3 py-1 ring-1 ring-border">{i + 1}. {t}</li>
             ))}
           </ol>
@@ -162,8 +165,10 @@ function Landing({ onStart }: { onStart: () => void }) {
   );
 }
 
-function UploadStep({ jd, onJd, onNext }: { jd: string; onJd: (jd: string) => void; onNext: () => void }) {
+function UploadStep({ jd, role, onJd, onNext }: { jd: string; role: string; onJd: (jd: string) => void; onNext: () => void }) {
   const [error, setError] = useState("");
+  const [q, setQ] = useState(role);
+  const results = searchJobs(q);
   const comps: Competency[] = jd ? extractCompetencies(jd) : [];
   const readFile = async (f: File | undefined) => {
     if (!f) return;
@@ -174,9 +179,29 @@ function UploadStep({ jd, onJd, onNext }: { jd: string; onJd: (jd: string) => vo
 
   if (!jd) return (
     <div className="space-y-6">
-      <CoachSays stage="Let's meet your job" text="First things first! Share the job you're applying for and I'll figure out exactly what skills to practise." hint="Upload a text file, paste the description, or use the sample Digital Marketing Assistant job to explore the demo." />
+      <CoachSays stage="Let's find your job" text={role ? `Great pick! Here are ${role} jobs and similar ones. Open one that looks exciting and I'll find the skills it needs.` : "Search for a job that interests you, and I'll figure out exactly what skills to practise."} hint="Type a job title or skill in the search box, open a job to read it, then press Use this job. You can also upload or paste your own." />
       <Card>
-        <h1 className="text-2xl font-bold">Upload the job description</h1>
+        <h1 className="text-2xl font-bold">Find a job</h1>
+        <label htmlFor="job-search" className="mt-5 block text-sm font-medium">Search jobs</label>
+        <div className="relative mt-1">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <input id="job-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. social media, design, Google Ads" className="h-11 w-full rounded-xl border-2 bg-background pl-9 pr-3" />
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground" role="status">{results.length} {results.length === 1 ? "job" : "jobs"} found</p>
+        <ul className="mt-3 space-y-3">
+          {results.map((j) => (
+            <li key={j.id}>
+              <details className="rounded-2xl border-2 bg-background p-4">
+                <summary className="cursor-pointer"><span className="font-semibold">{j.title}</span> <span className="text-sm text-muted-foreground">· {j.company} · {j.location}</span><span className="block text-sm text-muted-foreground">{j.summary}</span></summary>
+                <pre className="mt-3 max-h-60 overflow-y-auto whitespace-pre-wrap font-sans text-sm">{j.text}</pre>
+                <Button size="sm" className="mt-3 rounded-full" onClick={() => onJd(j.text)}>Use this job</Button>
+              </details>
+            </li>
+          ))}
+        </ul>
+      </Card>
+      <Card>
+        <h2 className="text-xl font-bold">Or upload your own job description</h2>
         <label htmlFor="jd-file" className="mt-5 flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-primary/50 bg-primary/5 px-6 py-10 text-center hover:bg-primary/10">
           <Upload className="size-8 text-primary" aria-hidden />
           <span className="font-medium">Choose a file</span>
@@ -198,7 +223,7 @@ function UploadStep({ jd, onJd, onNext }: { jd: string; onJd: (jd: string) => vo
 
   return (
     <div className="space-y-6">
-      <CoachSays stage="Your skills, mapped out" text={`Ooh, ${guessTitle(jd)}! I found ${comps.length} skills this job needs. Have a look, then let's find your starting point together.`} hint="Check that this is the right job description. You can change it before continuing to the first interview." />
+      <CoachSays stage="Your skills, mapped out" text={`Ooh, ${guessTitle(jd)}! I found ${comps.length} skills this job needs. Have a look, then let's start training together.`} hint="Check that this is the right job description. You can change it before continuing to training." />
       <Card>
         <p className="text-sm text-muted-foreground">Job you're applying for</p>
         <h1 className="text-2xl font-bold">{guessTitle(jd)}</h1>
@@ -213,7 +238,7 @@ function UploadStep({ jd, onJd, onNext }: { jd: string; onJd: (jd: string) => vo
         </ul>
         <div className="mt-8 flex flex-wrap gap-3">
           <Button size="lg" className="rounded-full" onClick={onNext}>Looks good, continue</Button>
-          <Button variant="ghost" onClick={() => onJd("")}>Upload a different job</Button>
+          <Button variant="ghost" onClick={() => onJd("")}>Choose a different job</Button>
         </div>
       </Card>
     </div>
