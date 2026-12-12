@@ -1,0 +1,4 @@
+/** Matches the voice and delivery used for Maya's approved landing recording. */
+export const MAYA_MODEL = "google/gemini-3.8-flash-tts" as const;
+export const MAYA_VOICE = "Aoede";
+export const MAYA_STYLE = "A warm, friendly feminine coach welcoming one person. Sound genuinely excited to meet them, with a smile in your voice. Conversational and natural, like a supportive friend, not a robotic assistant or formal narrator. Use lively varied intonation, relaxed contractions, gentle natural pauses, and cheerful reassuring energy. Keep the exact words, no extra dialogue. Finish with warm enthusiasm rather than a flat cadence.";
